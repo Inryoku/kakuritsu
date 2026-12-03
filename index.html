@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>あたり確率</title>
+<meta name="description" content="何回やったら当たる？をすぐ計算">
+<meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234b55d1'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='white' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='white'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface-2: #f1f0ec;
+    --text: #1c1c1e;
+    --muted: #74747c;
+    --line: #e6e4de;
+    --accent: #4b55d1;
+    --accent-soft: #eceefd;
+    --accent-text: #3d47c0;
+    --hero-a: #4b55d1;
+    --hero-b: #6b4fd6;
+    --danger: #c93c3c;
+    --radius: 20px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1012;
+      --surface: #18191c;
+      --surface-2: #222327;
+      --text: #f3f3f5;
+      --muted: #9b9ba3;
+      --line: #2a2b30;
+      --accent: #8c95ff;
+      --accent-soft: #262a52;
+      --accent-text: #aab1ff;
+      --hero-a: #3a42b5;
+      --hero-b: #5a3fb8;
+      --danger: #ff7b7b;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+      "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .wrap {
+    max-width: 540px;
+    margin: 0 auto;
+    padding: max(36px, env(safe-area-inset-top)) 18px 64px;
+  }
+
+  header { padding: 0 4px 6px; }
+  h1 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px 20px;
+    margin-top: 14px;
+  }
+
+  .label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 30px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .label-note { font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 14px;
+    border-radius: 999px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .field { display: flex; align-items: center; gap: 10px; }
+  input.num {
+    width: 100%;
+    min-width: 0;
+    font: inherit;
+    font-size: 28px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1.5px solid transparent;
+    border-radius: 14px;
+    padding: 8px 14px;
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  input.num:focus { border-color: var(--accent); background: var(--surface); }
+  #num { flex: 0 0 30%; text-align: center; }
+  .sep { font-size: 30px; font-weight: 300; color: var(--muted); }
+  .unit { flex: none; font-size: 18px; font-weight: 600; color: var(--muted); }
+
+  .hint {
+    margin-top: 10px;
+    min-height: 1.6em;
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .hint.err { color: var(--danger); }
+
+  .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .chip {
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 5px 0;
+    border-radius: 999px;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: transparent;
+    color: var(--accent-text);
+  }
+
+  .hero {
+    margin-top: 14px;
+    padding: 22px 22px 20px;
+    border-radius: var(--radius);
+    color: #fff;
+    background: linear-gradient(135deg, var(--hero-a), var(--hero-b));
+    box-shadow: 0 10px 30px -12px rgba(75, 85, 209, 0.55);
+  }
+  .hero-label { font-size: 14px; font-weight: 600; opacity: 0.85; }
+  .hero-val {
+    margin-top: 2px;
+    font-size: 56px;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .hero-sub { margin-top: 4px; font-size: 13px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+
+  .rows { padding-top: 6px; padding-bottom: 6px; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .row:first-child { border-top: 0; }
+  .rows .label + .row { border-top: 0; }
+  .rl { font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .rl small { display: block; width: 100%; font-size: 12px; color: var(--muted); }
+  .rv { text-align: right; flex: none; max-width: 60%; }
+  .rv b {
+    display: block;
+    font-size: 21px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .rv small { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+  .rv sup { font-size: 0.75em; }
+  input.num.sm {
+    width: 64px;
+    font-size: 17px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  details.how { padding: 0; }
+  details.how summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 16px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    margin-top: -4px;
+    transition: transform 0.2s;
+  }
+  details.how[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+  details.how ul { margin: 0; padding: 0 20px 18px 38px; font-size: 14px; color: var(--text); }
+  details.how li { margin: 6px 0; }
+  details.how li.note { list-style: none; margin-left: -18px; margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 380px) {
+    .hero-val { font-size: 46px; }
+    input.num { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>あたり確率</h1>
+    <p>何回やったら当たる？をすぐ計算</p>
+  </header>
+
+  <section class="card">
+    <div class="label">
+      <span id="l-p">当たる確率</span>
+      <div class="seg" role="group" aria-label="入力のしかた">
+        <button type="button" data-mode="frac" aria-pressed="true">分数</button>
+        <button type="button" data-mode="pct" aria-pressed="false">％</button>
+      </div>
+    </div>
+    <div class="field" id="f-frac">
+      <input class="num" id="num" inputmode="decimal" autocomplete="off" aria-label="分子（左側）" value="1">
+      <span class="sep">/</span>
+      <input class="num" id="den" inputmode="decimal" autocomplete="off" aria-label="分母（右側）" value="4096">
+    </div>
+    <div class="field" id="f-pct" hidden>
+      <input class="num" id="pct" inputmode="decimal" autocomplete="off" aria-label="パーセント" value="1">
+      <span class="unit">%</span>
+    </div>
+    <div class="hint" id="p-hint"></div>
+  </section>
+
+  <section class="card">
+    <div class="label"><label for="n">回数</label></div>
+    <div class="field">
+      <input class="num" id="n" inputmode="numeric" autocomplete="off" value="1000">
+      <span class="unit">回</span>
+    </div>
+    <div class="hint" id="n-hint" hidden></div>
+    <div class="chips" id="chips">
+      <button type="button" class="chip" data-n="10">10</button>
+      <button type="button" class="chip" data-n="100">100</button>
+      <button type="button" class="chip" data-n="500">500</button>
+      <button type="button" class="chip" data-n="1000">1000</button>
+      <button type="button" class="chip" data-n="5000">5000</button>
+    </div>
+  </section>
+
+  <section class="hero" aria-live="polite">
+    <div class="hero-label" id="h-label"></div>
+    <div class="hero-val" id="h-val">—</div>
+    <div class="hero-sub" id="h-sub"></div>
+  </section>
+
+  <section class="card rows" aria-live="polite">
+    <div class="row">
+      <div class="rl" id="r-all-l"></div>
+      <div class="rv"><b id="r-all">—</b><small id="r-all-o"></small></div>
+    </div>
+    <div class="row">
+      <div class="rl" id="r-none-l"></div>
+      <div class="rv"><b id="r-none">—</b><small id="r-none-o"></small></div>
+    </div>
+    <div class="row">
+      <div class="rl">
+        <input class="num sm" id="k" inputmode="numeric" autocomplete="off" aria-label="当たる回数" value="3">
+        <span>回以上 当たる</span>
+      </div>
+      <div class="rv"><b id="r-ge">—</b><small id="r-ge-o"></small></div>
+    </div>
+    <div class="row">
+      <div class="rl">ちょうど <span id="k-echo">3</span>回 当たる</div>
+      <div class="rv"><b id="r-eq">—</b><small id="r-eq-o"></small></div>
+    </div>
+  </section>
+
+  <section class="card rows">
+    <div class="label"><span>目安の回数</span><span class="label-note" id="avg"></span></div>
+    <div class="row">
+      <div class="rl">五分五分<small>50%の確率で当たる</small></div>
+      <div class="rv"><b id="t50">—</b></div>
+    </div>
+    <div class="row">
+      <div class="rl">だいたい当たる<small>90%の確率で当たる</small></div>
+      <div class="rv"><b id="t90">—</b></div>
+    </div>
+    <div class="row">
+      <div class="rl">ほぼ確実<small>99%の確率で当たる</small></div>
+      <div class="rv"><b id="t99">—</b></div>
+    </div>
+  </section>
+
+  <details class="card how">
+    <summary>しくみ</summary>
+    <ul>
+      <li>はずれる確率 ＝ 100% − 当たる確率</li>
+      <li>1回以上当たる ＝ 100% −（はずれる確率を、回数ぶん掛けたもの）</li>
+      <li>全部当たる ＝ 当たる確率を、回数ぶん掛けたもの</li>
+      <li>目安の回数 ＝「1回以上当たる」が 50%・90%・99% をこえる最初の回数</li>
+      <li class="note">それまで何回はずれていても、次の1回で当たる確率は変わりません。</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const LN10 = Math.LN10;
+
+  // ---------- 保存 ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("atari:" + k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("atari:" + k, v); } catch (e) {} },
+  };
+
+  // ---------- 入力の読み取り ----------
+  const clean = (s) => String(s).normalize("NFKC").replace(/[,\s]/g, "").replace(/%$/, "");
+  const toNum = (s) => {
+    const c = clean(s);
+    return /^(\d+\.?\d*|\.\d+)$/.test(c) ? parseFloat(c) : NaN;
+  };
+
+  let mode = store.get("mode", "frac");
+
+  function readP() {
+    if (mode === "frac") {
+      const a = toNum($("num").value), b = toNum($("den").value);
+      if (isNaN(a) || isNaN(b)) return { err: "数字を入れてください" };
+      if (b <= 0) return { err: "右側は0より大きい数にしてください" };
+      if (a > b) return { err: "左側が右側より大きくなっています" };
+      return { p: a / b };
+    }
+    const v = toNum($("pct").value);
+    if (isNaN(v)) return { err: "数字を入れてください" };
+    if (v > 100) return { err: "100%以下にしてください" };
+    return { p: v / 100 };
+  }
+
+  function readInt(el, min, max, label) {
+    const v = toNum(el.value);
+    if (isNaN(v) || !Number.isInteger(v)) return { err: label + "は整数で入れてください" };
+    if (v < min) return { err: label + "は" + min + "以上にしてください" };
+    if (v > max) return { err: label + "は" + max.toLocaleString("ja-JP") + "までです" };
+    return { v };
+  }
+
+  // ---------- 表示用の整形 ----------
+  const trim = (s) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
+  const comma = (n) => Math.round(n).toLocaleString("ja-JP");
+
+  // 大きい数を 万・億・兆・京 で
+  function fmtBig(n) {
+    if (n < 100) return trim(n.toFixed(1));
+    if (n < 1e5) return comma(n);
+    const units = [[1e16, "京"], [1e12, "兆"], [1e8, "億"], [1e4, "万"]];
+    for (const [v, u] of units) {
+      if (n >= v) {
+        const x = n / v;
+        return (x < 100 ? trim(x.toFixed(1)) : comma(x)) + u;
+      }
+    }
+    return comma(n);
+  }
+
+  // x: 確率, c: 1 - x（正確な値があれば渡す）, exact: 本当に 0% / 100% のときだけ true
+  function fmtPct(x, c, exact) {
+    if (c === undefined) c = 1 - x;
+    if (!(x > 0)) return exact ? "0%" : "ほぼ0%";
+    if (!(c > 0)) return exact ? "100%" : "ほぼ100%";
+    const pct = x * 100, cp = c * 100;
+    if (pct < 1) {
+      if (pct < 1e-6) return "ほぼ0%";
+      const d = Math.min(8, Math.ceil(-Math.log10(pct)) + 1);
+      return trim(pct.toFixed(d)) + "%";
+    }
+    if (cp < 1) {
+      if (cp < 1e-6) return "ほぼ100%";
+      const d = Math.min(8, Math.ceil(-Math.log10(cp)) + 1);
+      const f = Math.pow(10, d);
+      return (Math.floor((100 - cp) * f) / f).toFixed(d) + "%"; // 100% と表示しないよう切り捨て
+    }
+    return pct.toFixed(1) + "%";
+  }
+
+  // 「約 1/○○」表記。l10 は log10(x)（とても小さい値用）
+  function fmtOdds(x, l10) {
+    if (l10 === undefined) {
+      if (!(x > 0)) return "";
+      l10 = Math.log10(x);
+    }
+    if (!isFinite(l10) || x >= 0.5) return "";
+    const d = -l10;
+    if (d < 20) return "約 1/" + fmtBig(Math.pow(10, d));
+    return "約 1/10<sup>" + comma(d) + "</sup>";
+  }
+
+  function fmtTimes(v) {
+    if (v === null) return "—";
+    if (v <= 1e9) return comma(v) + "回";
+    return fmtBig(v) + "回";
+  }
+
+  function fmtMean(v) {
+    if (v === 0) return "0";
+    if (v < 1e-4) return "ほぼ0";
+    if (v < 0.01) return trim(v.toPrecision(2));
+    if (v < 10) return trim(v.toFixed(2));
+    if (v < 1000) return trim(v.toFixed(1));
+    return comma(v);
+  }
+
+  // ---------- 計算 ----------
+  const LG = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function lgamma(x) {
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+    x -= 1;
+    let a = LG[0];
+    const t = x + 7.5;
+    for (let i = 1; i < 9; i++) a += LG[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  const lnC = (n, k) => lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+
+  // n 回中 k 回以上当たる確率（ge）、その残り（lt）、ちょうど k 回（eq）
+  function binom(n, p, k) {
+    if (k <= 0) return { ge: 1, lt: 0, eq: Math.exp(n * Math.log1p(-p)), exact: p <= 0 || p >= 1 };
+    if (k > n || p <= 0) return { ge: 0, lt: 1, eq: 0, exact: true };
+    if (p >= 1) return { ge: 1, lt: 0, eq: k === n ? 1 : 0, exact: true };
+    const lp = Math.log(p), lq = Math.log1p(-p), r = p / (1 - p);
+    const pmf = (i) => Math.exp(lnC(n, i) + i * lp + (n - i) * lq);
+    const eq = pmf(k);
+    const mean = n * p;
+    let s = 0;
+    if (k > mean) {
+      // 上側（k 回以上）を直接足す
+      let t = eq;
+      for (let i = k; i <= n; i++) {
+        s += t;
+        t *= ((n - i) / (i + 1)) * r;
+        if (i > mean && t <= s * 1e-17) break;
+      }
+      return { ge: s, lt: 1 - s, eq };
+    }
+    // 下側（k-1 回以下）を足して引く
+    let t = pmf(k - 1);
+    for (let i = k - 1; i >= 0; i--) {
+      s += t;
+      t *= i / (n - i + 1) / r;
+      if (t <= s * 1e-17) break;
+    }
+    return { ge: 1 - s, lt: s, eq };
+  }
+
+  // ---------- 描画 ----------
+  const setOdds = (id, html) => { $(id).innerHTML = html || "&nbsp;"; };
+  const dash = () => {
+    ["h-val", "r-all", "r-none", "r-ge", "r-eq", "t50", "t90", "t99"].forEach((id) => ($(id).textContent = "—"));
+    ["r-all-o", "r-none-o", "r-ge-o", "r-eq-o"].forEach((id) => setOdds(id, ""));
+    $("h-sub").textContent = "";
+    $("avg").textContent = "";
+  };
+
+  function render() {
+    const P = readP();
+    const N = readInt($("n"), 1, 1e9, "回数");
+
+    // 確率のヒント
+    const hint = $("p-hint");
+    hint.classList.toggle("err", !!P.err);
+    if (P.err) hint.textContent = P.err;
+    else if (P.p === 0) hint.textContent = "＝ 0%（当たりません）";
+    else if (mode === "frac") {
+      const pct = P.p * 100;
+      hint.textContent = "＝ " + (pct < 1e-6 ? "ほぼ0" : trim(Number(pct.toPrecision(4)).toFixed(10))) + "%";
+    } else hint.textContent = "＝ 約 1/" + fmtBig(1 / P.p);
+
+    const nh = $("n-hint");
+    nh.hidden = !N.err;
+    nh.textContent = N.err || "";
+    nh.classList.toggle("err", !!N.err);
+
+    // チップの選択状態
+    document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(!N.err && +c.dataset.n === N.v)));
+
+    const nLabel = N.err ? "N" : N.v.toLocaleString("ja-JP");
+    $("h-label").textContent = nLabel + "回やって、1回以上当たる確率";
+    $("r-all-l").textContent = nLabel + "回とも 当たる";
+    $("r-none-l").textContent = nLabel + "回とも はずれる";
+
+    if (P.err || N.err) { dash(); return; }
+    const p = P.p, n = N.v;
+
+    const lq = Math.log1p(-p);
+    const noneLn = p >= 1 ? -Infinity : n * lq;
+    const none = Math.exp(noneLn);
+    const atLeast = -Math.expm1(noneLn);
+    const allLn = p <= 0 ? -Infinity : n * Math.log(p);
+    const all = Math.exp(allLn);
+
+    const exact = p <= 0 || p >= 1;
+    $("h-val").textContent = fmtPct(atLeast, none, exact);
+    $("h-sub").textContent = "平均すると " + fmtMean(n * p) + "回 当たる計算";
+
+    $("r-all").textContent = fmtPct(all, -Math.expm1(allLn), exact);
+    setOdds("r-all-o", fmtOdds(all, allLn / LN10));
+    $("r-none").textContent = fmtPct(none, atLeast, exact);
+    setOdds("r-none-o", fmtOdds(none, noneLn / LN10));
+
+    const K = readInt($("k"), 0, 1e9, "回数");
+    $("k-echo").textContent = K.err ? "?" : K.v.toLocaleString("ja-JP");
+    if (K.err) {
+      $("r-ge").textContent = "—"; $("r-eq").textContent = "—";
+      setOdds("r-ge-o", ""); setOdds("r-eq-o", "");
+    } else {
+      const b = binom(n, p, K.v);
+      $("r-ge").textContent = fmtPct(b.ge, b.lt, b.exact);
+      setOdds("r-ge-o", fmtOdds(b.ge));
+      $("r-eq").textContent = fmtPct(b.eq, undefined, b.exact);
+      setOdds("r-eq-o", fmtOdds(b.eq));
+    }
+
+    const need = (X) => (p <= 0 ? null : p >= 1 ? 1 : Math.ceil(Math.log1p(-X) / lq));
+    $("t50").textContent = fmtTimes(need(0.5));
+    $("t90").textContent = fmtTimes(need(0.9));
+    $("t99").textContent = fmtTimes(need(0.99));
+    $("avg").textContent = p > 0 ? "平均 " + fmtBig(1 / p) + "回に1回" : "";
+  }
+
+  // ---------- モード切り替え ----------
+  function setMode(m, convert) {
+    if (convert && m !== mode) {
+      const P = readP();
+      if (!P.err && P.p > 0) {
+        if (m === "pct") $("pct").value = trim(Number((P.p * 100).toPrecision(6)).toFixed(10));
+        else { $("num").value = "1"; $("den").value = trim(Number((1 / P.p).toPrecision(6)).toFixed(4)); }
+      }
+    }
+    mode = m;
+    $("f-frac").hidden = m !== "frac";
+    $("f-pct").hidden = m !== "pct";
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    store.set("mode", m);
+    save();
+    render();
+  }
+
+  function save() {
+    ["num", "den", "pct", "n", "k"].forEach((id) => store.set(id, $(id).value));
+  }
+
+  // 前回の入力を復元
+  ["num", "den", "pct", "n", "k"].forEach((id) => { $(id).value = store.get(id, $(id).value); });
+
+  // 「1/4096」をまとめて左側に打っても分ける
+  $("num").addEventListener("input", () => {
+    const c = String($("num").value).normalize("NFKC");
+    const m = c.match(/^\s*([\d.,]+)\s*\/\s*([\d.,]*)\s*$/);
+    if (m) { $("num").value = m[1]; $("den").value = m[2]; $("den").focus(); }
+  });
+
+  document.querySelectorAll("input.num").forEach((el) => el.addEventListener("input", () => { save(); render(); }));
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, true)));
+  document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { $("n").value = c.dataset.n; save(); render(); }));
+
+  setMode(mode === "pct" ? "pct" : "frac", false);
+})();
+</script>
+</body>
+</html>
